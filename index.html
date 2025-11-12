@@ -1,0 +1,1416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>WW2 Timeline Map — No Date</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+  html,body { height:100%; margin:0; padding:0; font-family: Arial, Helvetica, sans-serif; }
+  .container { display:flex; height:100vh; min-height:600px; }
+  .map-pane { flex:2; position:relative; min-width:300px; }
+  .sidebar { flex:1; padding:16px; box-sizing:border-box; overflow:auto; background:#fafafa; border-left:1px solid #ddd; }
+  .controls { position:absolute; left:10px; top:10px; z-index:1000; background:rgba(255,255,255,0.95); padding:8px; border-radius:6px; box-shadow:0 1px 4px rgba(0,0,0,0.2); }
+  .btn { padding:6px 10px; margin:2px; cursor:pointer; border:1px solid #888; background:white; border-radius:4px; }
+  .speed { width:120px; }
+  .event-item { padding:8px; border-bottom:1px solid #eee; }
+  .legend { margin-top:12px; font-size:14px; }
+  #map { height:100%; width:100%; min-height:400px; }
+  .leaflet-popup-content-wrapper { max-width: 300px; }
+  .marker-label { font-weight:bold; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="map-pane">
+    <div id="map"></div>
+    <div class="controls" id="controls">
+      <button class="btn" id="backBtn">◀ Back</button>
+      <button class="btn" id="playBtn">Play ▶</button>
+      <button class="btn" id="nextBtn">Next ▶</button>
+      <label style="display:block;margin-top:6px;">Speed: <input id="speed" class="speed" type="range" min="0.2" max="3" step="0.1" value="1"></label>
+      <label style="display:block;margin-top:6px;">Auto-fit: <input id="autofit" type="checkbox" checked></label>
+    </div>
+  </div>
+  <div class="sidebar" id="sidebar">
+    <h2>WW2 Timeline</h2>
+    <div id="eventDetails">
+      <p><em>Click Play to animate. Use ← / → keys for previous/next.</em></p>
+    </div>
+    <div class="legend" id="legend">
+      <div><span class="marker-label">Types:</span></div>
+      <div>✹ infantry/battle &nbsp; ✈️ airfield &nbsp; ⚓ naval &nbsp; ⛴️ embark/transport</div>
+    </div>
+    <hr/>
+    <h3>All events</h3>
+    <div id="eventList"></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const events = [
+  {
+    "index": 0,
+    "month": "June",
+    "year": "1940",
+    "lat": 51.05104453338933,
+    "lon": -0.0565122755088193,
+    "location": "Hammingden Ln, Ardingly, UK",
+    "description": "The 59th Regiment was formed under Lt.-Col. John W. Nelson, M.C. June 15th; first located at Brook House, Ardingley Sussex.",
+    "type": ""
+  },
+  {
+    "index": 1,
+    "month": "July",
+    "year": "1940",
+    "lat": 51.06673385081665,
+    "lon": -0.0841495779687963,
+    "location": "Wakehurst Pl, Haywards Heath, UK",
+    "description": "The 59th set up at Wakehurst Place, north of Ardingly Sussex",
+    "type": ""
+  },
+  {
+    "index": 2,
+    "month": "September",
+    "year": "1940",
+    "lat": 51.06673385081665,
+    "lon": -0.0841495779687963,
+    "location": "Wakehurst Pl, Haywards Heath, UK",
+    "description": "The 6th contingent/recruits (Poppy) arrived at Wakehurst (via Liverpool?) on September 4, 1940.",
+    "type": ""
+  },
+  {
+    "index": 3,
+    "month": "September",
+    "year": "1940",
+    "lat": 51.05104453338933,
+    "lon": -0.0565122755088193,
+    "location": "Hammingden Ln, Ardingly, UK",
+    "description": "Four weeks of basic training at Brook House. ",
+    "type": ""
+  },
+  {
+    "index": 4,
+    "month": "October",
+    "year": "1940",
+    "lat": 50.94451385000001,
+    "lon": -0.0622673284178475,
+    "location": "Sussex, UK",
+    "description": "In autumn, attending training courses in various locations, then returning to Sussex area. On stand-by in case of german invasion. ",
+    "type": ""
+  },
+  {
+    "index": 5,
+    "month": "October",
+    "year": "1940",
+    "lat": 51.0483535,
+    "lon": -0.0789215,
+    "location": "Ardingly, UK",
+    "description": "An area that would have been frequented by the 59th in Autumn 1940",
+    "type": ""
+  },
+  {
+    "index": 6,
+    "month": "November",
+    "year": "1940",
+    "lat": 50.9999616,
+    "lon": -0.1049747,
+    "location": "Haywards Heath, UK",
+    "description": "An area that would have been frequented by the 59th in Autumn 1940. There were dances here.",
+    "type": ""
+  },
+  {
+    "index": 7,
+    "month": "November",
+    "year": "1940",
+    "lat": 51.52703915,
+    "lon": -0.11947325,
+    "location": "Linfield, UK",
+    "description": "An area that would have been frequented by the 59th in Autumn 1940",
+    "type": ""
+  },
+  {
+    "index": 8,
+    "month": "December",
+    "year": "1940",
+    "lat": 51.02131475,
+    "lon": -0.062547694767828,
+    "location": "Paxhill Park, UK",
+    "description": "An area that would have been frequented by the 59th in Autumn 1940",
+    "type": ""
+  },
+  {
+    "index": 9,
+    "month": "January",
+    "year": "1941",
+    "lat": 50.7834973,
+    "lon": -0.6730718,
+    "location": "Bognor Regis, UK",
+    "description": "\"A\" Battery operational here",
+    "type": ""
+  },
+  {
+    "index": 10,
+    "month": "February",
+    "year": "1941",
+    "lat": 51.07380017238163,
+    "lon": 1.0227065973737195,
+    "location": "The St, Lympne, UK",
+    "description": "\"A\" battery operational here, established at Lympne Castle",
+    "type": ""
+  },
+  {
+    "index": 11,
+    "month": "March",
+    "year": "1941",
+    "lat": 51.221719,
+    "lon": 0.242192512732595,
+    "location": "Hildenborough, Tonbridge, UK",
+    "description": "59th RHQ (Regiment Headquarters) set up in Hildenborough, Kent. ",
+    "type": ""
+  },
+  {
+    "index": 12,
+    "month": "April",
+    "year": "1941",
+    "lat": 51.07235665,
+    "lon": 1.0234222911806106,
+    "location": "Lympne, UK",
+    "description": "\"A\" battery was here more the most part ",
+    "type": ""
+  },
+  {
+    "index": 13,
+    "month": "May",
+    "year": "1941",
+    "lat": 51.07235665,
+    "lon": 1.0234222911806106,
+    "location": "Lympne, UK",
+    "description": "\"A\" battery was here more the most part ",
+    "type": ""
+  },
+  {
+    "index": 14,
+    "month": "June",
+    "year": "1941",
+    "lat": 51.07235665,
+    "lon": 1.0234222911806106,
+    "location": "Lympne, UK",
+    "description": "\"A\" battery was here more the most part ",
+    "type": ""
+  },
+  {
+    "index": 15,
+    "month": "June ",
+    "year": "1941",
+    "lat": 51.14890382659652,
+    "lon": 0.8782044629594122,
+    "location": "East Hill, Ashford, UK",
+    "description": "59th RHQ moved to Ashford, Kent June 28th. Set up at the Ashford School for Girls, East Hill, Ashford, Kent. School still exists, just called Ashford School. ",
+    "type": ""
+  },
+  {
+    "index": 16,
+    "month": "July",
+    "year": "1941",
+    "lat": 51.127873,
+    "lon": 1.09031,
+    "location": "Brookland, UK",
+    "description": "59th there for some training in summer 1941",
+    "type": ""
+  },
+  {
+    "index": 17,
+    "month": "January",
+    "year": "1942",
+    "lat": 51.14890382659652,
+    "lon": 0.8782044629594122,
+    "location": "East Hill, Ashford, UK",
+    "description": "\"A\" battery now in mobile reserve at Ashford, ready at short notice to move into action at any threatened point. ",
+    "type": ""
+  },
+  {
+    "index": 18,
+    "month": "March",
+    "year": "1942",
+    "lat": 51.0690613,
+    "lon": -1.7954134,
+    "location": "Salisbury, UK",
+    "description": "Regiment went by road convoy to Tilshead, to carry out firing at the West Down Practice Camp. The year of 1942 brought a shift in emphasis for the training of forces in Britain. 59th Regiment continued to carry out its anti-invasion role, it turned to training for offensive warfare. Individual training was renewed and emphasized.",
+    "type": ""
+  },
+  {
+    "index": 19,
+    "month": "April ",
+    "year": "1942",
+    "lat": 51.14890382659652,
+    "lon": 0.8782044629594122,
+    "location": "East Hill, UK",
+    "description": "Back in Kent,  on April 7, 1942, Batteries A, B, C, D renamed P, Q, R, S respectively.",
+    "type": ""
+  },
+  {
+    "index": 20,
+    "month": "June",
+    "year": "1942",
+    "lat": 51.148555,
+    "lon": 0.8722566,
+    "location": "Ashford, UK",
+    "description": "Spring/summer 1942, defending Kent area coast. Likely still based in Ashford. ",
+    "type": ""
+  },
+  {
+    "index": 21,
+    "month": "July",
+    "year": "1942",
+    "lat": 51.1251275,
+    "lon": 1.3134228,
+    "location": "Dover, UK",
+    "description": "Some men in \"P\" battery went to Dover to relieve British soldiers",
+    "type": ""
+  },
+  {
+    "index": 22,
+    "month": "November",
+    "year": "1942",
+    "lat": 51.94547516401356,
+    "lon": -3.5694338941355,
+    "location": "Sennybridge, Brecon, UK",
+    "description": "From Ashford to Sennybridge (Wales) for training, November 23, 1942. ",
+    "type": ""
+  },
+  {
+    "index": 23,
+    "month": "November",
+    "year": "1942",
+    "lat": 51.148555,
+    "lon": 0.8722566,
+    "location": "Ashford, UK",
+    "description": "Back to Ashford, November 30, 1942.",
+    "type": ""
+  },
+  {
+    "index": 24,
+    "month": "December",
+    "year": "1942",
+    "lat": 51.148555,
+    "lon": 0.8722566,
+    "location": "Ashford, UK",
+    "description": "Batteries P, Q, R, S named Batteries 20, 21, 22, 23. Found a photo where poppy is in Battery 20. Not sure, but could assume that would have made him Batteries A then P previously. ",
+    "type": ""
+  },
+  {
+    "index": 25,
+    "month": "January",
+    "year": "1943",
+    "lat": 51.148555,
+    "lon": 0.8722566,
+    "location": "Ashford, UK",
+    "description": "From Poppy records: received a change in rank. Best I can read off records \"Granted 'war(?)' S. Rank (staff sargeant?) of field bdr (bombadier?) w.e.f.\" January 30, 1943",
+    "type": ""
+  },
+  {
+    "index": 26,
+    "month": "February ",
+    "year": "1943",
+    "lat": 51.2183446,
+    "lon": 0.3405528445541176,
+    "location": "Hadlow, Tonbridge, UK",
+    "description": "59th left Ashford, moved to Tonbridge area. Headquarters re-established at Hildenborough. 20th Battery, along with 22, set up at Hadlow. ",
+    "type": ""
+  },
+  {
+    "index": 27,
+    "month": "February ",
+    "year": "1943",
+    "lat": 51.26832391089354,
+    "lon": 0.4989326038710766,
+    "location": "234 Tonbridge Rd, Maidstone, UK",
+    "description": "The Walnut Tree - \"Good cider\" - a 59th hang out spot, still there today",
+    "type": ""
+  },
+  {
+    "index": 28,
+    "month": "March",
+    "year": "1943",
+    "lat": 51.840894,
+    "lon": -0.899807358748079,
+    "location": "Buckinghamshire, UK",
+    "description": "Training exercise \"Spartan\" - This exercise , one of the largest\ntraining schemes to be carried out in England in the entire war. All over central England, but noted locations Buckinghamshire and Cuckfield.",
+    "type": ""
+  },
+  {
+    "index": 29,
+    "month": "April",
+    "year": "1943",
+    "lat": 51.2494169,
+    "lon": -0.7630148,
+    "location": "Aldershot, UK",
+    "description": "From Poppy records: went to Aldershot for training course April 7, 1943",
+    "type": ""
+  },
+  {
+    "index": 30,
+    "month": "April ",
+    "year": "1943",
+    "lat": 51.0690613,
+    "lon": -1.7954134,
+    "location": "Salisbury, UK",
+    "description": "59 involved in training exercise \"Pilgrim\" - a five-day exercise staged by 3 AGRA (which the 59th was a part of) 59th to West Down Camp on Salisbury Plain",
+    "type": ""
+  },
+  {
+    "index": 31,
+    "month": "April",
+    "year": "1943",
+    "lat": 51.94547516401356,
+    "lon": -3.5694338941355,
+    "location": "Sennybridge, Brecon, UK",
+    "description": "Training at Sennybridge again",
+    "type": ""
+  },
+  {
+    "index": 32,
+    "month": "May",
+    "year": "1943",
+    "lat": 51.2494169,
+    "lon": -0.7630148,
+    "location": "Aldershot, UK",
+    "description": "From Poppy records: attended a training course May 7, 1943",
+    "type": ""
+  },
+  {
+    "index": 33,
+    "month": "May",
+    "year": "1943",
+    "lat": 51.195224602,
+    "lon": -1.776104652,
+    "location": "Larkhill, UK",
+    "description": "Training exercise \"Stagger\" ",
+    "type": ""
+  },
+  {
+    "index": 34,
+    "month": "June",
+    "year": "1943",
+    "lat": 51.195224602,
+    "lon": -1.776104652,
+    "location": "Larkhill, UK",
+    "description": "Trainging exercise \"Fortescue\"",
+    "type": ""
+  },
+  {
+    "index": 35,
+    "month": "June ",
+    "year": "1943",
+    "lat": 51.1243032,
+    "lon": 0.2807731,
+    "location": "Hawkenbury, UK",
+    "description": "Training at the ridge ranges",
+    "type": ""
+  },
+  {
+    "index": 36,
+    "month": "July",
+    "year": "1943",
+    "lat": 51.51375372772659,
+    "lon": -0.126904924068215,
+    "location": "London, Trafalgar square, UK",
+    "description": "The NL Caribou Club opened in London for members of 59 regiment on leave (not an existing building today). The Duchess of Kent at official opening.",
+    "type": ""
+  },
+  {
+    "index": 37,
+    "month": "july",
+    "year": "1943",
+    "lat": 51.221719,
+    "lon": 0.242192512732595,
+    "location": "Hildenborough, Tonbridge, UK",
+    "description": "Lt.-Col. Nelson received orders for the Regiment to mobilize. the Regiment was judged ready to take its place formally in the order of battle of the forces which were being groomed for the invasion of North-West Europe.",
+    "type": ""
+  },
+  {
+    "index": 38,
+    "month": "August",
+    "year": "1943",
+    "lat": 50.8214626,
+    "lon": -0.1400561,
+    "location": "Brighton, UK",
+    "description": "Training exercise \"Tunnel\" on August 12, 1943",
+    "type": ""
+  },
+  {
+    "index": 39,
+    "month": "September",
+    "year": "1943",
+    "lat": 50.7664372,
+    "lon": 0.2781546,
+    "location": "Eastbourne, UK",
+    "description": "From poppy records: I think it says, vehicle main(tenance?) school course in eastbourne, September 12, 1943.",
+    "type": ""
+  },
+  {
+    "index": 40,
+    "month": "October",
+    "year": "1943",
+    "lat": 51.2183446,
+    "lon": 0.3405528445541176,
+    "location": "Hadlow, Tonbridge, UK",
+    "description": "From poppy records: returned from vehicle maintenance course October 2, 1943. Did not pass. Darn.",
+    "type": ""
+  },
+  {
+    "index": 41,
+    "month": "October",
+    "year": "1943",
+    "lat": 51.2183446,
+    "lon": 0.3405528445541176,
+    "location": "Hadlow, Tonbridge, UK",
+    "description": "59th Regiment remained in the Tonbridge area until the spring of 1944, though this stay was interrupted more and more frequently by participation in the big training exercises, and by recurring visits to the practice camps at Sennybridge and Larkhill.",
+    "type": ""
+  },
+  {
+    "index": 42,
+    "month": "December",
+    "year": "1943",
+    "lat": 51.232614325,
+    "lon": -0.3307812,
+    "location": "Dorking, UK",
+    "description": "From Poppy records: attending a training course (41D rifle?) December 26, 1943 in Dorking.",
+    "type": ""
+  },
+  {
+    "index": 43,
+    "month": "January",
+    "year": "1944",
+    "lat": 51.2183446,
+    "lon": 0.3405528445541176,
+    "location": "Hadlow, Tonbridge, UK",
+    "description": "On January 3 Lt.-Col. John W. Nelson, M.C. handed over the 59th to Lt.-Col. R. C. Longfield. \"Nelson formed the Regiment: Longfield would shoot the Regiment.\" ",
+    "type": ""
+  },
+  {
+    "index": 44,
+    "month": "January",
+    "year": "1944",
+    "lat": 51.2183446,
+    "lon": 0.3405528445541176,
+    "location": "Hadlow, Tonbridge, UK",
+    "description": "From Poppy records: attended a training course January 22, 1944. Not sure for what. But passed. Unsure of location. ",
+    "type": ""
+  },
+  {
+    "index": 45,
+    "month": "January",
+    "year": "1944",
+    "lat": 51.178730323,
+    "lon": 0.261264576,
+    "location": "Mabledon London Road, Tunbridge Wells, UK",
+    "description": "Lt.-Col. Longfield made RHQ Mabledon Park in Tonbridge (Southborough). Still there today, though private property. ",
+    "type": ""
+  },
+  {
+    "index": 46,
+    "month": "March",
+    "year": "1944",
+    "lat": 51.178730323,
+    "lon": 0.261264576,
+    "location": "Mabledon London Road, Tunbridge Wells, UK",
+    "description": "59th Regiment remained in the Tonbridge area until the spring of 1944, though this stay was interrupted more and more frequently by participation in the big training exercises, and by recurring visits to the practice camps at Sennybridge and Larkhill.",
+    "type": ""
+  },
+  {
+    "index": 47,
+    "month": "March",
+    "year": "1944",
+    "lat": 51.178730323,
+    "lon": 0.261264576,
+    "location": "Mabledon London Road, Tunbridge Wells, UK",
+    "description": "Battery 20 recieves its Long Toms. Likely practicing its use at Larkhill.",
+    "type": ""
+  },
+  {
+    "index": 48,
+    "month": "April ",
+    "year": "1944",
+    "lat": 51.27045606664892,
+    "lon": 0.5327090395034291,
+    "location": "Mote Ave, Maidstone, UK",
+    "description": "59th batteries would practice waterproofing their vehicles for beach landing here.",
+    "type": ""
+  },
+  {
+    "index": 49,
+    "month": "April",
+    "year": "1944",
+    "lat": 51.94547516401356,
+    "lon": -3.5694338941355,
+    "location": "Sennybridge, Brecon, UK",
+    "description": "Battery 20 off to Sennybridge with Long Toms practice on April 25, 1944.",
+    "type": ""
+  },
+  {
+    "index": 50,
+    "month": "May",
+    "year": "1944",
+    "lat": 55.60944395,
+    "lon": -1.71126708011851,
+    "location": "Bamburgh, UK",
+    "description": "While Battery 20 at Sennybridge, 59's other batteries made their way up through Northumberland. Battery 20 rejoined the 59th at redesdale ranges and then on to Bamburg. Places they visited: Bamburgh castle, stayed in the Sea Houses. Spent several weeks here.  ",
+    "type": ""
+  },
+  {
+    "index": 51,
+    "month": "June",
+    "year": "1944",
+    "lat": 51.13201,
+    "lon": 0.25919,
+    "location": "Mabledon London Road, UK",
+    "description": "59th may have ended up back at Mabledon at some point in June given the date on this picture. If he was a sargeant, he may be in this picture.",
+    "type": ""
+  },
+  {
+    "index": 52,
+    "month": "June",
+    "year": "1944",
+    "lat": 50.8115402,
+    "lon": -0.3699697,
+    "location": "Worthing, UK",
+    "description": "59th started to make its way back south, on D-Day. Passed through London, arrived at Worthing in Sussex on June 10, 1944.",
+    "type": ""
+  },
+  {
+    "index": 53,
+    "month": "July",
+    "year": "1944",
+    "lat": 50.7952074,
+    "lon": -1.1210853,
+    "location": "Gosport, UK",
+    "description": "Embarked to France from Gosport on July 3, 1944.",
+    "type": ""
+  },
+  {
+    "index": 54,
+    "month": "July",
+    "year": "1944",
+    "lat": 49.33496499004017,
+    "lon": -0.451579246023496,
+    "location": "65 Av. de la Combattante, 14470 Courseulles-sur-Mer, France",
+    "description": "On July 5, 1944, 59th regiment landed on Juno Beach in Courseulles-sur-Mer, one month after D-Day.",
+    "type": ""
+  },
+  {
+    "index": 55,
+    "month": "July",
+    "year": "1944",
+    "lat": 49.26471638180472,
+    "lon": -0.574053107809622,
+    "location": "8 Rue du Ch\u00e2teau, 14480 Creully sur Seulles, France",
+    "description": "By nightfall on July 5th, 59th in regimental concentration area at St. Gabriels. Set up in cornfield out of enemy view,  prepared gun positions, started firing for first time (July 6)",
+    "type": ""
+  },
+  {
+    "index": 56,
+    "month": "July",
+    "year": "1944",
+    "lat": 49.1962872,
+    "lon": -0.54241070110171,
+    "location": "Thue et Mue, France",
+    "description": "July 7-8, 1944 brought Operation Charnwood. It included royal navy, airforce, and army groups (artillery).  Objective was to clear Caen, secure bridgeheads over the River Orne. Battery 20 to fire Long Toms on hostile batteries during allied attack. By morning of July 9, most of Caen in allied hands.",
+    "type": ""
+  },
+  {
+    "index": 57,
+    "month": "July",
+    "year": "1944",
+    "lat": 49.1979863,
+    "lon": -0.5132489,
+    "location": "Norrey-en-Bessin, France",
+    "description": "The 59th here for four weeks (July). The 20th battery firing at known or suspected hostile gun positions. Got a heavy hit from German flare planes July 17, but with zero casualties. Luftwaffe bombing raid hit 20 Battery\u2019s Number 1 gun, injuring crew. Dick Maloney and Michael Lawlor saved the gun and ammo, both awarded British Empire Medals. End of July fairly quiet.",
+    "type": ""
+  },
+  {
+    "index": 58,
+    "month": "August",
+    "year": "1944",
+    "lat": 49.0779673,
+    "lon": -0.4930519,
+    "location": "Sainte-Honorine-Du-Fay, France",
+    "description": "August 6, 59th moved to Honorine -du-Fay between Odon and Orne rivers. Operation Totalize (Falaise pocket) to start August 7. 59th helped assault the west side of the Falaise road. ",
+    "type": ""
+  },
+  {
+    "index": 59,
+    "month": "August",
+    "year": "1944",
+    "lat": 48.9409016,
+    "lon": 2.1585037,
+    "location": "Fresnay-le-Vieux, France",
+    "description": "August 15, 59th in Fresney le vieux briefly.",
+    "type": ""
+  },
+  {
+    "index": 60,
+    "month": "August",
+    "year": "1944",
+    "lat": 48.8936041,
+    "lon": -0.2487189,
+    "location": "Noron-l'Abbaye, France",
+    "description": "August 18, 59th pressed on to Noron-l'Abbaye, west of Falaise. Passing French refugees going opposite way to return home. Many a Newfoundlander gunner would long carry memories of the look of utter despair on the face of these\nunfortunates as they arrived to find their home ransacked or\ndestroyed by fire .",
+    "type": ""
+  },
+  {
+    "index": 61,
+    "month": "August",
+    "year": "1944",
+    "lat": 48.8964741,
+    "lon": -0.1999129,
+    "location": "Falaise, France",
+    "description": "August 20: 59th bombing the falaise pocket. Battle of Falaise ended Aug. 21. Aug. 26, 59th leaving Falaise and started heading east. ",
+    "type": ""
+  },
+  {
+    "index": 62,
+    "month": "August",
+    "year": "1944",
+    "lat": 48.9297086,
+    "lon": 0.1970867,
+    "location": "Vimoutiers, France",
+    "description": "59th passing through - received a warm reception through these areas ",
+    "type": ""
+  },
+  {
+    "index": 63,
+    "month": "August",
+    "year": "1944",
+    "lat": 48.88669175,
+    "lon": 0.3153375852417401,
+    "location": "Sap-en-Auge, France",
+    "description": "59th passing through - received a warm reception through these areas ",
+    "type": ""
+  },
+  {
+    "index": 64,
+    "month": "August",
+    "year": "1944",
+    "lat": 49.0087429,
+    "lon": 0.5280377,
+    "location": "Broglie, France",
+    "description": "59th passing through - received a warm reception through these areas ",
+    "type": ""
+  },
+  {
+    "index": 65,
+    "month": "August",
+    "year": "1944",
+    "lat": 49.1403957,
+    "lon": 1.1874548,
+    "location": "Heudreville-sur-Eure, France",
+    "description": "59th passing through area between Louviers and Evreux - received a warm reception through these areas (I picked town between the two that represents \"the area between\")",
+    "type": ""
+  },
+  {
+    "index": 66,
+    "month": "August",
+    "year": "1944",
+    "lat": 49.1609126,
+    "lon": 1.2458695,
+    "location": "Ailly, France",
+    "description": "Aug 28, stopping at Ailly, France near Louviers to cover river crossings.",
+    "type": ""
+  },
+  {
+    "index": 67,
+    "month": "September",
+    "year": "1944",
+    "lat": 49.1175416,
+    "lon": 1.2118102,
+    "location": "Cailly-sur-Eure, France",
+    "description": "Aug 30th, 59th settled in Cailly. They were here 3+ weeks. Rhq was established at a nice chateau. Battery 20 settled in farm in area. It was a fairly restful time. Swimming in the eure, odd patrol jobs, keeping busy.  Some 59th members took the time to visit Beaumont-Hamel to honor Newfoundlanders lost in WW1. One group from 59th helped with running supplies from Bayeux to Belgium - train infrastructure was damaged so feeding supply lines challenging. They received warm receptions along the way.\u00a0",
+    "type": ""
+  },
+  {
+    "index": 68,
+    "month": "September",
+    "year": "1944",
+    "lat": 50.8485315,
+    "lon": 3.5375547,
+    "location": "Wortegem, Belgium",
+    "description": "September 25, 59th started making their way to Belgium, leaving Cailly. Spent first night in area between Abbeville and Hesdin, then settled in Wortegem (35k southwest of Ghent) for about a week, preparing to be back in operation.",
+    "type": ""
+  },
+  {
+    "index": 69,
+    "month": "October",
+    "year": "1944",
+    "lat": 51.3093842,
+    "lon": 3.7789931,
+    "location": "Hoek, Netherlands",
+    "description": "September 30, 20th Battery moved into Holland, to go into action near Hoek, a village just west of the Ghent-Terneuzen Canal. Part of helping to secure Breskens Pocket, it was to be the scene of some of the hardest fighting in the operations to fre e the great harbour of Antwerp.",
+    "type": ""
+  },
+  {
+    "index": 70,
+    "month": "October",
+    "year": "1944",
+    "lat": 51.3093842,
+    "lon": 3.7789931,
+    "location": "Hoek, Netherlands",
+    "description": "Untl October 2, 20th battery  shooting at Flushing - \"The Allies have brought\nup heavy guns to the south bank of the River Scheidt and shelled\nshipping in Flushing harbour\"",
+    "type": ""
+  },
+  {
+    "index": 71,
+    "month": "October",
+    "year": "1944",
+    "lat": 51.3093842,
+    "lon": 3.7789931,
+    "location": "Hoek, Netherlands",
+    "description": "October 1944, the battle to free the Scheldt Estuary from Germans and open up the port of Antwerp - Operation Switchback. Grim conditions. 5 weeks of fighting with next to no rest days. ",
+    "type": ""
+  },
+  {
+    "index": 72,
+    "month": "October",
+    "year": "1944",
+    "lat": 51.0624896,
+    "lon": 4.5798347,
+    "location": "Boterhoek, Belgium",
+    "description": "20 Battery rejoined the 59th Regiment at Boterhoek on October 17. October 20, crossed the Leopold Canal into Holland. Oct. 21, Breskens captured.",
+    "type": ""
+  },
+  {
+    "index": 73,
+    "month": "October",
+    "year": "1944",
+    "lat": 51.331593600000005,
+    "lon": 4.087732758731072,
+    "location": "Hulst, Netherlands",
+    "description": "October 23-28, for five days in the Hulst area, 59th  aiding in its task of clearing South Beveland.",
+    "type": ""
+  },
+  {
+    "index": 74,
+    "month": "October",
+    "year": "1944",
+    "lat": 51.1844827,
+    "lon": 3.5665965,
+    "location": "Eeklo, Belgium",
+    "description": "October 29, one \"day off\" for maintenance before  clearing the island of Welcheren.",
+    "type": ""
+  },
+  {
+    "index": 75,
+    "month": "November",
+    "year": "1944",
+    "lat": 51.37724071869543,
+    "lon": 3.546842971975682,
+    "location": "Kruisdijk, Netherlands",
+    "description": "October 31,59th move across Leopold Canal again to area south of Breskens, attacking on Westkepelle and Flushing. Successful by Nov 4-5th.",
+    "type": ""
+  },
+  {
+    "index": 76,
+    "month": "November",
+    "year": "1944",
+    "lat": 51.2744706,
+    "lon": 5.5744905,
+    "location": "Budel, Netherlands",
+    "description": "On November 6- 8th, 59th crossing Northern Belgium via  Ghent, Termonde and Mechlin (Malines) to the small town of Budel, which lay just inside the Netherlands border, a dozen miles south of Eindhoven. There followed a welcome break of five days (13th). Some were lucky to have 48 hour leave parties to Brussels.",
+    "type": ""
+  },
+  {
+    "index": 77,
+    "month": "November",
+    "year": "1944",
+    "lat": 51.23558295,
+    "lon": 5.705079724317676,
+    "location": "Weert, Netherlands",
+    "description": "59th moved  nearer the Maas(Meuse?) river, on the northwestern outskirts of Weert, for operation Mallard, starting Nov. 14. Would have all 4 batteries of 59th firing west of the Maas.",
+    "type": ""
+  },
+  {
+    "index": 78,
+    "month": "November",
+    "year": "1944",
+    "lat": 51.2501987,
+    "lon": 5.9009266,
+    "location": "Heythuysen, Netherlands",
+    "description": "Nov. 17, move to Heijthuizen. Here for the rest of the month. For 1st time, the guns of the 59th Regiment would be firing on Greater Reich territory. The two I55-mm. batteries were covering a 60-degree arc centred on Venlo. ",
+    "type": ""
+  },
+  {
+    "index": 79,
+    "month": "December",
+    "year": "1944",
+    "lat": 51.3287995,
+    "lon": 5.9819406,
+    "location": "Panningen, Netherlands",
+    "description": "In December, 59th fought in this area (west of meuse, SW of venlo)",
+    "type": ""
+  },
+  {
+    "index": 80,
+    "month": "December",
+    "year": "1944",
+    "lat": 52.01218425,
+    "lon": 4.30882261892587,
+    "location": "HeIden, Netherlands",
+    "description": "In December, 59th fought in this area (west of meuse, SW of venlo)",
+    "type": ""
+  },
+  {
+    "index": 81,
+    "month": "December",
+    "year": "1944",
+    "lat": 51.2501563,
+    "lon": 5.8452028,
+    "location": "Leveroy, Netherlands",
+    "description": "In December, 59th fought in this area (west of meuse, SW of venlo). Here for a while, so made themselves comfortable. \"The empty village school was taken over, and there was no lack of eager volunteers to make it weatherproof and to instal heating and lighting.\" Used for leisure",
+    "type": ""
+  },
+  {
+    "index": 82,
+    "month": "December",
+    "year": "1944",
+    "lat": 50.879202,
+    "lon": 4.7011675,
+    "location": "Leuven, Belgium",
+    "description": "Dec 21 59th's 20 and 23 batteries go north of Louvain, provide  artillery support in countering the enemy's thrust to the Meuse.  Seven weeks until they rejoined 59. ",
+    "type": ""
+  },
+  {
+    "index": 83,
+    "month": "December",
+    "year": "1944",
+    "lat": 50.9655011,
+    "lon": 4.8029673,
+    "location": "Gelrode, belgium",
+    "description": "20 Battery here on Dec. 23",
+    "type": ""
+  },
+  {
+    "index": 84,
+    "month": "December",
+    "year": "1944",
+    "lat": 50.4665284,
+    "lon": 4.8661892,
+    "location": "Namur, Belgium",
+    "description": "Dec 25, 20th battery head to narmur. Spent chrismas day on the move, but belgium communities offering them soup on the journey. Role was a protective one - be ready to assist in preventing German columns from\nreaching the Meuse. A lot of moving about late December",
+    "type": ""
+  },
+  {
+    "index": 85,
+    "month": "December",
+    "year": "1944",
+    "lat": 50.9169762,
+    "lon": 5.0022179,
+    "location": "Waanrode, Belgium",
+    "description": "20th here Dec 27-28",
+    "type": ""
+  },
+  {
+    "index": 86,
+    "month": "December",
+    "year": "1944",
+    "lat": 50.3718261,
+    "lon": 5.0217639,
+    "location": "Assesse, Belgium",
+    "description": "20th here Dec 30",
+    "type": ""
+  },
+  {
+    "index": 87,
+    "month": "December",
+    "year": "1944",
+    "lat": 50.2319269,
+    "lon": 5.2343634,
+    "location": "Haid, Belgium",
+    "description": "20th here Dec 30",
+    "type": ""
+  },
+  {
+    "index": 88,
+    "month": "December",
+    "year": "1944",
+    "lat": 50.1588503,
+    "lon": 5.2233447,
+    "location": "Havrenne, Belgium",
+    "description": "20th here Dec 31 ",
+    "type": ""
+  },
+  {
+    "index": 89,
+    "month": "January",
+    "year": "1945",
+    "lat": 50.1588503,
+    "lon": 5.2233447,
+    "location": "Havrenne, Belgium",
+    "description": "During the first ten days of 1945, Battery 20 remained in the Ardennes sector. By the second week in January, Hitler had admitted failure in the Ardennes.",
+    "type": ""
+  },
+  {
+    "index": 90,
+    "month": "January",
+    "year": "1945",
+    "lat": 50.9974235,
+    "lon": 5.8666627,
+    "location": "Sittard, Netherlands",
+    "description": "59th to help secure  a firm base from which to stage the advance to the Rhine. The operation, \"Blackcock\", January 16-26. ",
+    "type": ""
+  },
+  {
+    "index": 91,
+    "month": "february",
+    "year": "1945",
+    "lat": 51.697092,
+    "lon": 5.893336,
+    "location": "Linden, Netherlands",
+    "description": "Early February, the Long Toms of 20 and 23 Batteries would initially fire across the Maas  from their positions near Linden. Aim to clear the area west of the Rhine, as a preliminary to crossing that river and advancing eastward into Germany. ",
+    "type": ""
+  },
+  {
+    "index": 92,
+    "month": "february",
+    "year": "1945",
+    "lat": 52.080985600000005,
+    "lon": 5.12768396945229,
+    "location": "Hoogeind, Netherlands",
+    "description": "February 10, 20th battery located here to fire on german town of Goch.",
+    "type": ""
+  },
+  {
+    "index": 93,
+    "month": "February",
+    "year": "1945",
+    "lat": 52.5310214,
+    "lon": -1.2649062,
+    "location": "England",
+    "description": "Poppy granted leave to UK Feb 14-22",
+    "type": ""
+  },
+  {
+    "index": 94,
+    "month": "february",
+    "year": "1945",
+    "lat": 51.697092,
+    "lon": 5.893336,
+    "location": "Sambeek, Netherlands",
+    "description": "February 21, 59th Regiment moved to Sambeek, still west of the river",
+    "type": ""
+  },
+  {
+    "index": 95,
+    "month": "february",
+    "year": "1945",
+    "lat": 51.697092,
+    "lon": 5.893336,
+    "location": "Sambeek, Netherlands",
+    "description": "Poppy would have returned from UK around this time-ish. ",
+    "type": ""
+  },
+  {
+    "index": 96,
+    "month": "february",
+    "year": "1945",
+    "lat": 51.6755765,
+    "lon": 6.1593045,
+    "location": "Goch, Germany",
+    "description": "February 27 the whole Regiment crossed the Maas to take up a position on the southern outskirts of Goch. ",
+    "type": ""
+  },
+  {
+    "index": 97,
+    "month": "March",
+    "year": "1945",
+    "lat": 51.5347321,
+    "lon": 6.4245085,
+    "location": "Issum, Germany",
+    "description": "March 9 had sent the Newfoundland Regiment hurrying over to Issum, a village on the main road from Venlo to Wesel,",
+    "type": ""
+  },
+  {
+    "index": 98,
+    "month": "March",
+    "year": "1945",
+    "lat": 51.6094069,
+    "lon": 6.3760442,
+    "location": "Sonsbeck, Germany",
+    "description": "59th relocated here, about 10 days of preparation for moving forward",
+    "type": ""
+  },
+  {
+    "index": 99,
+    "month": "March",
+    "year": "1945",
+    "lat": 51.661519,
+    "lon": 6.4543203,
+    "location": "Xanten, Germany",
+    "description": "March 22nd, 59th moved fto western outskirts of Xanten, R.H.Q . establishing quarters in a Franciscan monastery",
+    "type": ""
+  },
+  {
+    "index": 100,
+    "month": "March",
+    "year": "1945",
+    "lat": 51.7375731,
+    "lon": 6.4537929,
+    "location": "Haffen, Germany",
+    "description": "On the evening of March 27 the Regiment rumbled over the Rhine. Fro m now until th e end of th e campaign in North-West Europe - less than six weeks away - the 59th Regiment was to be engaged in a mobile role in which it would fight a success ion of actions involving rapid fire and movement of a type more usually associat ed with Horse Artillery Regiments than with a Heavy Re gime nt of the Royal Artillery.",
+    "type": ""
+  },
+  {
+    "index": 101,
+    "month": "April",
+    "year": "1945",
+    "lat": 54.23649,
+    "lon": 8.9877874,
+    "location": "Neuenkirchen, Germany",
+    "description": "Here in early April 2nd",
+    "type": ""
+  },
+  {
+    "index": 102,
+    "month": "April",
+    "year": "1945",
+    "lat": 53.305511542,
+    "lon": 8.666618359,
+    "location": "Heine, Germany",
+    "description": "The Regiment crossed the Ems on April 5, to go into action at Heine, a small hamlet a couple of miles outside Rheine.",
+    "type": ""
+  },
+  {
+    "index": 103,
+    "month": "April",
+    "year": "1945",
+    "lat": 52.4778749,
+    "lon": 9.0838738,
+    "location": "Weser, Germany",
+    "description": "In vicinty around April 13",
+    "type": ""
+  },
+  {
+    "index": 104,
+    "month": "April",
+    "year": "1945",
+    "lat": 51.139956336,
+    "lon": 6.263733415,
+    "location": "Holtum, Germany",
+    "description": "By April 15, at Holtum, a small village three miles west of the Weser. Here for several days. A story: two members of 20 Battery sent on a water run, accidentally drove into enemy territory (they did not realize), stopped by a rural house to ask for directions, but it had german soldiers in it. Had to run out of there on foot. Water truck got torched. oopsie. ",
+    "type": ""
+  },
+  {
+    "index": 105,
+    "month": "April",
+    "year": "1945",
+    "lat": 52.2350044,
+    "lon": 8.1702128,
+    "location": "Uphausen, Germany",
+    "description": "April 17, Verden taken from Germany. For the next week, fighting their way torwards Bremen. On April 27 the Regiment left for a new and somewhat distant area.",
+    "type": ""
+  },
+  {
+    "index": 106,
+    "month": "April",
+    "year": "1945",
+    "lat": 53.3510692,
+    "lon": 10.4078903,
+    "location": "Barum, Germany",
+    "description": "on the evening of the 27th into a harbour near Dahlenburg, about fifteen miles beyond Luneberg. Batteries went into action next day in the vicinity\nof Barum, a small farming village seven miles north of Luneburg, and about three miles from the Elbe",
+    "type": ""
+  },
+  {
+    "index": 107,
+    "month": "April",
+    "year": "1945",
+    "lat": 53.3510692,
+    "lon": 10.4078903,
+    "location": "Barum, Germany",
+    "description": "Operation Enterprise for Elbe began April 28",
+    "type": ""
+  },
+  {
+    "index": 108,
+    "month": "April",
+    "year": "1945",
+    "lat": 53.3510692,
+    "lon": 10.4078903,
+    "location": "Barum, Germany",
+    "description": "April 29, 59th helped secure bridgehead over Elbe near Lauenberg. During the afternoon of the 29th, 20 and 23 Batteries moved their long-range I55-mm. guns nearer to the left bank of the river, where they might continue the work of neutralizing hostile batteries.",
+    "type": ""
+  },
+  {
+    "index": 109,
+    "month": "April",
+    "year": "1945",
+    "lat": 53.3510692,
+    "lon": 10.4078903,
+    "location": "Barum, Germany",
+    "description": "April 30, a restful day in Barum with guns out of range. That evening the Hamburg radio announced the death of Hitler.",
+    "type": ""
+  },
+  {
+    "index": 110,
+    "month": "May",
+    "year": "1945",
+    "lat": 52.5310214,
+    "lon": -1.2649062,
+    "location": "England",
+    "description": "Appears poppy was in the UK from May 1, 1945 onwards? May 1-14, in the UK, May 14 onwards returned to active duty (I think) in \"NWE\" \u2026 north west europe I think\u2026 so back in Germany? But, I'll continue to outline 59th's movements. ",
+    "type": ""
+  },
+  {
+    "index": 111,
+    "month": "May",
+    "year": "1945",
+    "lat": 53.421093,
+    "lon": 10.3267006,
+    "location": "Schwinde, Germany",
+    "description": "May 2, 59th moved to Schwinde. The last day of 59th firing, towards are outside Bergedorf, a suburb of Hamburg. Hamburg surrenders on May 3. ",
+    "type": ""
+  },
+  {
+    "index": 112,
+    "month": "May",
+    "year": "1945",
+    "lat": 53.421093,
+    "lon": 10.3267006,
+    "location": "Schwinde, Germany",
+    "description": "On May 4 word was received of the unconditional surrender of all German forces in northwest Germany and Holland - the cease fire to go into effect at eight o'clock on the morning of May 5th.",
+    "type": ""
+  },
+  {
+    "index": 113,
+    "month": "May",
+    "year": "1945",
+    "lat": 53.4838384,
+    "lon": 10.210046893663424,
+    "location": "Bergedorf, Germany",
+    "description": "May 8 - VE Day. Celebration for the 59th. Received orders to cross the Elbe, driving through Hamburg, which was heavily destroyed. Settled in Bergedorf, where they remained for 8 weeks, patrolling, restoring order, running checkpoints, assisting freed people from slave labour camps (Russians, Poles, Dutch, Latvians, Lithuanians, Esthonians, Danes, and Italians). Some visited Neungamme, a concentration camp outside of Bergedorf. Around this time it was being used as a prison for Nazis. It is a memorial today.",
+    "type": ""
+  },
+  {
+    "index": 114,
+    "month": "May",
+    "year": "1945",
+    "lat": 53.4838384,
+    "lon": 10.210046893663424,
+    "location": "Bergedorf, Germany",
+    "description": "May 14th, I think poppy returned to area.",
+    "type": ""
+  },
+  {
+    "index": 115,
+    "month": "June",
+    "year": "1945",
+    "lat": 53.4838384,
+    "lon": 10.210046893663424,
+    "location": "Bergedorf, Germany",
+    "description": "On June 2 they bid their guns farewell. It was an impressive ceremony.",
+    "type": ""
+  },
+  {
+    "index": 116,
+    "month": "June",
+    "year": "1945",
+    "lat": 53.4838384,
+    "lon": 10.210046893663424,
+    "location": "Bergedorf, Germany",
+    "description": "After the all but inevitable 48-hour postponements - two of them - the main body of the Regiment boarded boxcars at Bergedorf station for the journey to the coast. It was Thursday, July 5,1945 - exactly one year from the date of the 59th's landing over the Normandy beaches.",
+    "type": ""
+  },
+  {
+    "index": 117,
+    "month": "July",
+    "year": "1945",
+    "lat": 52.01943006560166,
+    "lon": 0.2250729660143126,
+    "location": "Saffron, Walden, UK",
+    "description": "The delayed crossing to Dover was made on Sunday, July 8; and afterwards a six-hour rail journey brought the Regiment in the small hours of Monday morning to Saffron Walden, in the northwest corner of Essex",
+    "type": ""
+  },
+  {
+    "index": 118,
+    "month": "August",
+    "year": "1945",
+    "lat": 47.5646794,
+    "lon": -52.7066964,
+    "location": "St. John's, Newfoundland",
+    "description": "In August, members of 59th regiment making their way home",
+    "type": ""
+  }
+];
+
+let map = L.map('map', { zoomControl:true });
+
+// OSM tiles
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+const markers = [];
+const latlngs = events.map(e => [e.lat, e.lon]);
+
+const iconFor = (type) => {
+  const emoji = (type||'').toLowerCase().includes('air') ? '✈️'
+              : (type||'').toLowerCase().includes('nav') ? '⚓'
+              : (type||'').toLowerCase().includes('ship') ? '⛴️'
+              : '✹';
+  return L.divIcon({
+    className: 'custom-marker',
+    html: `<div style="font-size:18px;line-height:18px;text-align:center;">${emoji}</div>`,
+    iconSize: [24,24],
+    iconAnchor: [12,12],
+  });
+};
+
+for (let i=0;i<events.length;i++) {
+  const e = events[i];
+  const m = L.marker([e.lat,e.lon], {icon: iconFor(e.type)}).addTo(map);
+  const title = `<strong>${e.location}</strong><br/><em>${e.month} ${e.year}</em><br/>${e.description}`;
+  m.bindPopup(title);
+  m.on('click', () => { gotoIndex(i, true); pause(); });
+  markers.push(m);
+}
+
+let trail = L.polyline(latlngs, { weight:3, opacity:0.6 }).addTo(map);
+let movingMarker = L.circleMarker(latlngs[0] || [0,0], { radius:8, color:'#222', weight:2, fillColor:'#f00', fillOpacity:0.9 }).addTo(map);
+
+let currentIndex = 0;
+let playing = false;
+let playTimer = null;
+let speed = 1.0;
+let autoFit = true;
+
+function updateSidebar(index) {
+  const e = events[index];
+  const details = document.getElementById('eventDetails');
+  details.innerHTML = `<h3>${e.month} ${e.year}</h3><h4>${e.location}</h4><p>${e.description}</p>`;
+  document.querySelectorAll('.event-item').forEach((el,idx) => {
+    el.style.background = (idx===index) ? '#eef' : 'transparent';
+  });
+}
+
+function renderEventList() {
+  const el = document.getElementById('eventList');
+  el.innerHTML = '';
+  for (let i=0;i<events.length;i++) {
+    const e = events[i];
+    const div = document.createElement('div');
+    div.className = 'event-item';
+    div.innerHTML = `<strong>${e.month} ${e.year}</strong><br/><em>${e.location}</em><div style="margin-top:6px;">${e.description.substring(0,200)}</div>`;
+    div.onclick = () => { gotoIndex(i, true); pause(); };
+    el.appendChild(div);
+  }
+}
+
+function gotoIndex(index, openPopup=false) {
+  if (index < 0) index = 0;
+  if (index >= events.length) index = events.length-1;
+  const e = events[index];
+  currentIndex = index;
+  movingMarker.setLatLng([e.lat,e.lon]);
+  if (openPopup) markers[index].openPopup();
+  if (autoFit) map.setView([e.lat,e.lon], 8);
+  updateSidebar(index);
+}
+
+function animateToIndex(targetIndex) {
+  if (targetIndex === currentIndex) return Promise.resolve();
+  const start = events[currentIndex];
+  const end = events[targetIndex];
+  const steps = Math.max(20, Math.floor(60 * (1/speed)));
+  let step = 0;
+  return new Promise((resolve) => {
+    const lat1 = start.lat, lon1 = start.lon;
+    const lat2 = end.lat, lon2 = end.lon;
+    if (playTimer) clearInterval(playTimer);
+    playTimer = setInterval(() => {
+      step++;
+      const t = step/steps;
+      const lat = lat1 + (lat2-lat1)*t;
+      const lon = lon1 + (lon2-lon1)*t;
+      movingMarker.setLatLng([lat,lon]);
+      if (autoFit) map.panTo([lat,lon], {animate:false});
+      if (step>=steps) {
+        clearInterval(playTimer);
+        playTimer = null;
+        currentIndex = targetIndex;
+        updateSidebar(currentIndex);
+        markers[currentIndex].openPopup();
+        resolve();
+      }
+    }, 20);
+  });
+}
+
+async function next() {
+  if (currentIndex < events.length-1) {
+    const target = currentIndex+1;
+    await animateToIndex(target);
+  } else {
+    pause();
+  }
+}
+
+async function prev() {
+  if (currentIndex > 0) {
+    const target = currentIndex-1;
+    await animateToIndex(target);
+  }
+}
+
+function play() {
+  if (playing) return;
+  playing = true;
+  document.getElementById('playBtn').textContent = 'Pause ⏸';
+  runPlayback();
+}
+
+function pause() {
+  playing = false;
+  document.getElementById('playBtn').textContent = 'Play ▶';
+  if (playTimer) {
+    clearInterval(playTimer);
+    playTimer = null;
+  }
+}
+
+function runPlayback() {
+  if (!playing) return;
+  if (currentIndex >= events.length-1) {
+    pause();
+    return;
+  }
+  next().then(() => {
+    if (playing) {
+      setTimeout(runPlayback, 800 / speed);
+    }
+  });
+}
+
+document.getElementById('playBtn').addEventListener('click', () => { if (playing) pause(); else play(); });
+document.getElementById('nextBtn').addEventListener('click', () => { pause(); next(); });
+document.getElementById('backBtn').addEventListener('click', () => { pause(); prev(); });
+document.getElementById('speed').addEventListener('input', (e) => { speed = parseFloat(e.target.value); });
+document.getElementById('autofit').addEventListener('change', (e)=>{ autoFit = e.target.checked; });
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') { pause(); next(); }
+  if (e.key === 'ArrowLeft') { pause(); prev(); }
+  if (e.key === ' ' ) { e.preventDefault(); if (playing) pause(); else play(); }
+});
+
+renderEventList();
+if (events.length>0) {
+  map.fitBounds(latlngs, { padding:[50,50] });
+  gotoIndex(0);
+} else {
+  map.setView([51.5, -0.1], 4);
+}
+
+</script>
+</body>
+</html>
